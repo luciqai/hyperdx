@@ -1,5 +1,6 @@
 import { SourceKind, TSource } from '@hyperdx/common-utils/dist/types';
 import { screen } from '@testing-library/react';
+import { fromPartial } from '@total-typescript/shoehorn';
 
 import { SourcesList } from '@/components/Sources/SourcesList';
 import { useSources } from '@/source';
@@ -23,31 +24,31 @@ jest.mock('@/hooks/useMyPermissions', () => ({
 // does not pull in the full source form.
 jest.mock('../Sources/SourceForm', () => ({ TableSourceForm: () => null }));
 
-const asMock = (fn: unknown) => fn as jest.Mock;
-
 const makeSource = (
   id: string,
   name: string,
   overrides: Partial<TSource> = {},
 ): TSource =>
-  ({
+  fromPartial({
     id,
     name,
     kind: SourceKind.Log,
     connection: 'conn-a',
     ...overrides,
-  }) as unknown as TSource;
+  });
 
 describe('SourcesList section display', () => {
   it('shows the section on a sectioned source and nothing on an unsectioned one', () => {
-    asMock(useSources).mockReturnValue({
-      data: [
-        makeSource('a', 'Billing Logs', { section: 'Billing' }),
-        makeSource('b', 'Plain Source'),
-      ],
-      isLoading: false,
-      refetch: jest.fn(),
-    });
+    jest.mocked(useSources).mockReturnValue(
+      fromPartial({
+        data: [
+          makeSource('a', 'Billing Logs', { section: 'Billing' }),
+          makeSource('b', 'Plain Source'),
+        ],
+        isLoading: false,
+        refetch: jest.fn(),
+      }),
+    );
     renderWithMantine(<SourcesList withCard={false} />);
 
     expect(screen.getByText('Billing Logs')).toBeInTheDocument();
@@ -57,11 +58,13 @@ describe('SourcesList section display', () => {
   });
 
   it('shows no section labels when no source has a section', () => {
-    asMock(useSources).mockReturnValue({
-      data: [makeSource('a', 'App'), makeSource('b', 'Host')],
-      isLoading: false,
-      refetch: jest.fn(),
-    });
+    jest.mocked(useSources).mockReturnValue(
+      fromPartial({
+        data: [makeSource('a', 'App'), makeSource('b', 'Host')],
+        isLoading: false,
+        refetch: jest.fn(),
+      }),
+    );
     renderWithMantine(<SourcesList withCard={false} />);
 
     expect(screen.getByText('App')).toBeInTheDocument();
@@ -69,17 +72,19 @@ describe('SourcesList section display', () => {
   });
 
   it('shows the plural kind label for each source', () => {
-    asMock(useSources).mockReturnValue({
-      data: [
-        makeSource('a', 'A'),
-        makeSource('b', 'B', { kind: SourceKind.Trace }),
-        makeSource('c', 'C', { kind: SourceKind.Metric }),
-        makeSource('d', 'D', { kind: SourceKind.Session }),
-        makeSource('e', 'E', { kind: SourceKind.Promql }),
-      ],
-      isLoading: false,
-      refetch: jest.fn(),
-    });
+    jest.mocked(useSources).mockReturnValue(
+      fromPartial({
+        data: [
+          makeSource('a', 'A'),
+          makeSource('b', 'B', { kind: SourceKind.Trace }),
+          makeSource('c', 'C', { kind: SourceKind.Metric }),
+          makeSource('d', 'D', { kind: SourceKind.Session }),
+          makeSource('e', 'E', { kind: SourceKind.Promql }),
+        ],
+        isLoading: false,
+        refetch: jest.fn(),
+      }),
+    );
     renderWithMantine(<SourcesList withCard={false} />);
 
     for (const label of [
@@ -96,17 +101,19 @@ describe('SourcesList section display', () => {
   it('keeps the combined label on a PromQL source, whatever its connection', () => {
     // This list does not read connections, so it cannot tell a ClickHouse
     // TimeSeries table from a Prometheus endpoint.
-    asMock(useSources).mockReturnValue({
-      data: [
-        makeSource('a', 'A', { kind: SourceKind.Promql }),
-        makeSource('b', 'B', {
-          kind: SourceKind.Promql,
-          connection: 'conn-prom',
-        }),
-      ],
-      isLoading: false,
-      refetch: jest.fn(),
-    });
+    jest.mocked(useSources).mockReturnValue(
+      fromPartial({
+        data: [
+          makeSource('a', 'A', { kind: SourceKind.Promql }),
+          makeSource('b', 'B', {
+            kind: SourceKind.Promql,
+            connection: 'conn-prom',
+          }),
+        ],
+        isLoading: false,
+        refetch: jest.fn(),
+      }),
+    );
     renderWithMantine(<SourcesList withCard={false} />);
 
     expect(screen.getAllByText('Time Series / Prometheus')).toHaveLength(2);
@@ -114,20 +121,22 @@ describe('SourcesList section display', () => {
   });
 
   it('renders the connection name inlined by GET /sources', () => {
-    asMock(useSources).mockReturnValue({
-      data: [
-        {
-          id: 's1',
-          name: 'Logs',
-          kind: 'log',
-          connection: 'c1',
-          connectionName: 'Local CH',
-        },
-      ],
-      isLoading: false,
-      error: null,
-      refetch: jest.fn(),
-    });
+    jest.mocked(useSources).mockReturnValue(
+      fromPartial({
+        data: [
+          fromPartial({
+            id: 's1',
+            name: 'Logs',
+            kind: SourceKind.Log,
+            connection: 'c1',
+            connectionName: 'Local CH',
+          }),
+        ],
+        isLoading: false,
+        error: null,
+        refetch: jest.fn(),
+      }),
+    );
 
     renderWithMantine(<SourcesList withCard={false} />);
 
