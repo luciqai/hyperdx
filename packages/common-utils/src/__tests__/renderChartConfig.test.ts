@@ -293,8 +293,10 @@ describe('renderChartConfig', () => {
       'FROM Source GROUP BY AttributesHash, __hdx_time_bucket2 ORDER BY';
     const sumBucketStart =
       'IsMonotonic, `__hdx_time_bucket2` AS `TimeUnix` FROM ( SELECT';
+    // A sum chart without a time axis scans a lookback before the range start
+    // (getMetricLookbackDateRange), then keeps only in-range samples here.
     const sumPerBucket =
-      'FROM Source GROUP BY AttributesHash, `__hdx_time_bucket2` ORDER BY';
+      'FROM Source WHERE TimeUnix >= fromUnixTimestamp64Milli(1739318400000) GROUP BY AttributesHash, `__hdx_time_bucket2` ORDER BY';
 
     it.each([
       'toStartOfInterval(TimeUnix, INTERVAL 1 MINUTE)',

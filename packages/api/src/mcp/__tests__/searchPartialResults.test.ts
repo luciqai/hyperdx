@@ -51,6 +51,8 @@ import { SEARCH_TIME_BUDGET_MS } from '@/mcp/tools/query/windowedSearch';
 import type { RegisterToolFn, ToolResult } from '@/mcp/tools/types';
 import { MCP_TIMEOUT_GRACE_MS } from '@/mcp/utils/timeout';
 
+import { MCP_TEST_ADMIN_ROLE } from './mcpTestUtils';
+
 type Handler = Parameters<RegisterToolFn>[2];
 type SearchArgs = {
   sourceId: string;
@@ -138,7 +140,11 @@ function getHandler() {
   };
   registerSearch({
     server: new McpServer({ name: 'test', version: '0.0.0' }),
-    context: { teamId: 'team-1', userId: 'user-1' },
+    context: {
+      teamId: 'team-1',
+      userId: 'user-1',
+      role: MCP_TEST_ADMIN_ROLE,
+    },
     registerTool,
   });
   if (!captured) throw new Error('handler was not registered');

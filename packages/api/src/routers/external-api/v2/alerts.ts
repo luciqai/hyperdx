@@ -1073,6 +1073,7 @@ router.delete(
  */
 router.post(
   '/:id/silenced',
+  requirePermission('alerts', 'manage'),
   processRequest({
     body: z.object({
       mutedUntil: mutedUntilSchema,
@@ -1159,6 +1160,7 @@ router.post(
  */
 router.delete(
   '/:id/silenced',
+  requirePermission('alerts', 'manage'),
   validateRequest({
     params: z.object({
       id: objectIdSchema,
