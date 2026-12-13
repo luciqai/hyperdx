@@ -75,6 +75,7 @@ export function registerTimeseries({ context, registerTool }: ToolRegistrar) {
   registerTool(
     'clickstack_timeseries',
     {
+      permission: 'sources:read',
       title: 'Time-Series Chart',
       annotations: READ_ONLY_TOOL,
       description:

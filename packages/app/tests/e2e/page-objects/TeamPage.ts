@@ -22,6 +22,7 @@ export class TeamPage {
   private readonly teamMembersSection: Locator;
   private readonly securityPoliciesPage: Locator;
   private readonly querySettingsPage: Locator;
+  private readonly rbacRolesSection: Locator;
 
   // Team name elements
   private readonly teamNameDisplay: Locator;
@@ -73,6 +74,7 @@ export class TeamPage {
     this.querySettingsPage = page.getByTestId(
       'team-settings-page-query-settings',
     );
+    this.rbacRolesSection = page.getByTestId('rbac-roles-section');
 
     this.teamNameDisplay = page.getByTestId('team-name-display');
     this.teamNameChangeButton = page.getByTestId('team-name-change-button');
@@ -126,6 +128,11 @@ export class TeamPage {
 
   async openSecurityPoliciesPage() {
     await this.openPage('Security policies', this.securityPoliciesPage);
+  }
+
+  // Roles is admin-only; the E2E account registers the team, so it is Admin.
+  async openRolesPage() {
+    await this.openPage('Roles', this.rbacRolesSection);
   }
 
   async openApiKeysPage() {
@@ -412,6 +419,27 @@ export class TeamPage {
 
   get securityPolicies() {
     return this.securityPoliciesPage;
+  }
+
+  get rbacRoles() {
+    return this.rbacRolesSection;
+  }
+
+  get addRoleButton() {
+    return this.page.getByTestId('add-role-button');
+  }
+
+  get roleEditorModal() {
+    return this.page.getByTestId('role-editor-modal');
+  }
+
+  /**
+   * Scoped to tbody: `hasText` is a case-insensitive SUBSTRING match, and the
+   * header row contains "Members" — so an unscoped `tr` filter for "Member"
+   * would resolve to the header and the assertions would be vacuous.
+   */
+  getRoleRow(name: string) {
+    return this.rbacRolesSection.locator('tbody tr').filter({ hasText: name });
   }
 
   get querySettings() {

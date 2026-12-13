@@ -1,5 +1,9 @@
 import * as React from 'react';
-import { type TeamClickHouseSettings } from '@hyperdx/common-utils/dist/types';
+import {
+  type PermissionLevel,
+  type Resource,
+  type TeamClickHouseSettings,
+} from '@hyperdx/common-utils/dist/types';
 import {
   IconAdjustmentsHorizontal,
   IconBrandTerraform,
@@ -9,6 +13,7 @@ import {
   IconRobot,
   IconShieldLock,
   IconUsers,
+  IconUserShield,
   IconWebhook,
 } from '@tabler/icons-react';
 
@@ -21,6 +26,7 @@ export type SettingsPageId =
   | 'connections'
   | 'query-settings'
   | 'members'
+  | 'roles'
   | 'security-policies'
   | 'webhooks'
   | 'api-keys'
@@ -48,7 +54,27 @@ export type SettingsPage = {
   items?: SettingsItem[];
   // Only shown when the team restricts sign-in methods, which spotlight can't know.
   requiresAuthPolicy?: boolean;
+  /**
+   * What the caller needs to see the page. A page whose data needs a
+   * permission the caller lacks would render and 403 on load, so it is hidden
+   * instead. `'admin'` is for capabilities no permission grants, like role CRUD.
+   */
+  requires?: 'admin' | { resource: Resource; level: PermissionLevel };
 };
+
+export type SettingsPermissions = {
+  isAdmin: boolean;
+  can: (resource: Resource, level: PermissionLevel) => boolean;
+};
+
+export function canSeeSettingsPage(
+  page: SettingsPage,
+  { isAdmin, can }: SettingsPermissions,
+): boolean {
+  if (page.requires == null) return true;
+  if (page.requires === 'admin') return isAdmin;
+  return can(page.requires.resource, page.requires.level);
+}
 
 /** Field labels on the query settings page, shared with search so they can't drift. */
 export const QUERY_SETTINGS = {
@@ -114,6 +140,7 @@ export const SETTINGS_PAGES: SettingsPage[] = [
     description: 'Tables to read logs, traces, metrics, and sessions from.',
     icon: <IconDatabase size={16} />,
     keywords: ['data', 'source', 'table', 'schema', 'logs', 'traces'],
+    requires: { resource: 'sources', level: 'read' },
   },
   {
     id: 'connections',
@@ -122,6 +149,8 @@ export const SETTINGS_PAGES: SettingsPage[] = [
     description: 'ClickHouse servers your sources connect to.',
     icon: <IconPlugConnected size={16} />,
     keywords: ['data', 'clickhouse', 'database', 'host', 'password'],
+    // `connections: none` is the default for Member and ReadOnly.
+    requires: { resource: 'connections', level: 'read' },
   },
   {
     id: 'query-settings',
@@ -144,6 +173,17 @@ export const SETTINGS_PAGES: SettingsPage[] = [
     description: 'Invite and manage team members.',
     icon: <IconUsers size={16} />,
     keywords: ['users', 'invite', 'people', 'members', 'team'],
+    // GET /team/members requires users:read, which ReadOnly does not have.
+    requires: { resource: 'users', level: 'read' },
+  },
+  {
+    id: 'roles',
+    group: 'Team',
+    label: 'Roles',
+    description: 'Roles and the permissions each one grants.',
+    icon: <IconUserShield size={16} />,
+    keywords: ['rbac', 'permissions', 'access', 'admin', 'roles'],
+    requires: 'admin',
   },
   {
     id: 'security-policies',
@@ -161,6 +201,8 @@ export const SETTINGS_PAGES: SettingsPage[] = [
     description: 'Where alert notifications are sent.',
     icon: <IconWebhook size={16} />,
     keywords: ['integrations', 'slack', 'pagerduty', 'incident.io', 'alerts'],
+    // GET /webhooks requires webhooks:read; ReadOnly has webhooks: none.
+    requires: { resource: 'webhooks', level: 'read' },
   },
   {
     id: 'api-keys',
@@ -207,6 +249,8 @@ export const SETTINGS_PAGES: SettingsPage[] = [
           keywords: ['terraform', 'iac', 'export', 'infrastructure'],
           badge: 'Experimental',
           links: [TERRAFORM_DOCS],
+          // GET /iac/import-manifest enumerates connections.
+          requires: { resource: 'connections', level: 'read' } as const,
         },
       ]
     : []),
@@ -227,6 +271,7 @@ const LEGACY_ANCHORS: Record<string, SettingsPageId> = {
   'team-data-sources': 'sources',
   'team-data-connections': 'connections',
   'team-members': 'members',
+  'team-access-roles': 'roles',
   'team-access-security-policies': 'security-policies',
   'team-api-agents-api-keys': 'api-keys',
   'team-api-agents-org-api-keys': 'api-keys',

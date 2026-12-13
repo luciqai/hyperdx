@@ -1,5 +1,6 @@
 import { fromAny } from '@total-typescript/shoehorn';
 
+import { MCP_TEST_ADMIN_ROLE } from '@/mcp/__tests__/mcpTestUtils';
 import {
   expandSqlQueryAllVariables,
   getTileAllWarnings,
@@ -17,7 +18,11 @@ jest.mock('@/mcp/utils/clickhouse', () => ({
   getMcpClickhouseClient: async () => ({ query: mockQuery }),
 }));
 
-const context: McpContext = { teamId: 'team-1', userId: 'user-1' };
+const context: McpContext = {
+  teamId: 'team-1',
+  userId: 'user-1',
+  role: MCP_TEST_ADMIN_ROLE,
+};
 
 const sqlFilter = (
   name: string,

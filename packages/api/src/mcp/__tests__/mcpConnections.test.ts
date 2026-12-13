@@ -12,6 +12,7 @@ jest.mock('@/controllers/connection', () => ({
 
 import mongoose from 'mongoose';
 
+import { MCP_TEST_ADMIN_ROLE } from '@/mcp/__tests__/mcpTestUtils';
 import type { McpContext } from '@/mcp/tools/types';
 import {
   getMcpConnection,
@@ -20,7 +21,11 @@ import {
 } from '@/mcp/utils/connections';
 
 const teamId = new mongoose.Types.ObjectId().toString();
-const context: McpContext = { teamId, userId: 'user-1' };
+const context: McpContext = {
+  teamId,
+  userId: 'user-1',
+  role: MCP_TEST_ADMIN_ROLE,
+};
 const connection = { _id: 'conn-1', name: 'Local' };
 
 describe('MCP connection lookup', () => {

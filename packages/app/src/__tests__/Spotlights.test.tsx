@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { fromPartial } from '@total-typescript/shoehorn';
 
 import { useDashboards } from '@/dashboard';
+import { useMyPermissions } from '@/hooks/useMyPermissions';
 import { useSavedSearches } from '@/savedSearch';
 import { HDXSpotlightProvider, useSpotlightActions } from '@/Spotlights';
 import { useUserPreferencesModal } from '@/UserPreferencesModal';
@@ -31,9 +32,12 @@ jest.mock('next/router', () => ({
 }));
 jest.mock('../savedSearch');
 jest.mock('../dashboard');
+jest.mock('../hooks/useMyPermissions');
 
 const mockUseSavedSearches = jest.mocked(useSavedSearches);
 const mockUseDashboards = jest.mocked(useDashboards);
+const mockUseMyPermissions = jest.mocked(useMyPermissions);
+const asAdmin = { isAdmin: true, isLoading: false, can: () => true };
 
 describe('useSpotlightActions', () => {
   const mockSavedSearches = {
@@ -101,6 +105,7 @@ describe('useSpotlightActions', () => {
     window.localStorage.clear();
     mockUseSavedSearches.mockReturnValue(fromPartial(mockSavedSearches));
     mockUseDashboards.mockReturnValue(fromPartial(mockSavedDashboard));
+    mockUseMyPermissions.mockReturnValue(asAdmin);
   });
   it('saved searches and dashboards should be loaded', () => {
     const { result } = renderHook(() => useSpotlightActions());
@@ -139,6 +144,27 @@ describe('useSpotlightActions', () => {
     expect(mockPush).toHaveBeenCalledWith(
       '/team?tab=query-settings#setting-parallelizeWhenPossible',
     );
+  });
+
+  it('offers only the settings pages the caller can open', () => {
+    const settingIds = () =>
+      renderHook(() => useSpotlightActions()).result.current.actions.map(
+        action => action.id,
+      );
+
+    expect(settingIds()).toEqual(
+      expect.arrayContaining(['settings-roles', 'settings-sources']),
+    );
+
+    mockUseMyPermissions.mockReturnValue({
+      isAdmin: false,
+      isLoading: false,
+      can: () => false,
+    });
+    const ids = settingIds();
+    expect(ids).not.toContain('settings-roles');
+    expect(ids).not.toContain('settings-sources');
+    expect(ids).toContain('settings-mcp');
   });
 
   it('switches color mode without opening preferences', async () => {

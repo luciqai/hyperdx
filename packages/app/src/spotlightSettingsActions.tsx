@@ -9,7 +9,11 @@ import {
   IconUserCog,
 } from '@tabler/icons-react';
 
-import { SETTINGS_PAGES } from './components/TeamSettings/settingsPages';
+import {
+  canSeeSettingsPage,
+  SETTINGS_PAGES,
+} from './components/TeamSettings/settingsPages';
+import { useMyPermissions } from './hooks/useMyPermissions';
 import { IS_LOCAL_MODE } from './config';
 import { useUserPreferencesModal } from './UserPreferencesModal';
 import { UserPreferences, useUserPreferences } from './useUserPreferences';
@@ -35,6 +39,7 @@ export const useSettingsSpotlightActions = (): SpotlightActionData[] => {
   const router = useRouter();
   const { open: openUserPreferences } = useUserPreferencesModal();
   const { setUserPreference } = useUserPreferences();
+  const { isAdmin, can } = useMyPermissions();
 
   return React.useMemo<SpotlightActionData[]>(() => {
     // The team page renders nothing in local mode, and AppNav hides its link.
@@ -51,36 +56,38 @@ export const useSettingsSpotlightActions = (): SpotlightActionData[] => {
               router.push('/team');
             },
           },
-          ...SETTINGS_PAGES.filter(page => !page.requiresAuthPolicy).flatMap(
-            page => [
-              {
-                id: `settings-${page.id}`,
-                group: GROUP_SETTINGS,
-                leftSection: page.icon,
-                label: page.label,
-                description: page.description,
-                keywords: [
-                  'settings',
-                  page.group.toLowerCase(),
-                  ...page.keywords,
-                ],
-                onClick: () => {
-                  router.push(`/team?tab=${page.id}`);
-                },
+          ...SETTINGS_PAGES.filter(
+            page =>
+              !page.requiresAuthPolicy &&
+              canSeeSettingsPage(page, { isAdmin, can }),
+          ).flatMap(page => [
+            {
+              id: `settings-${page.id}`,
+              group: GROUP_SETTINGS,
+              leftSection: page.icon,
+              label: page.label,
+              description: page.description,
+              keywords: [
+                'settings',
+                page.group.toLowerCase(),
+                ...page.keywords,
+              ],
+              onClick: () => {
+                router.push(`/team?tab=${page.id}`);
               },
-              ...(page.items ?? []).map(item => ({
-                id: `settings-${page.id}-${item.anchor}`,
-                group: GROUP_SETTINGS,
-                leftSection: page.icon,
-                label: item.label,
-                description: page.label,
-                keywords: ['settings', ...(item.keywords ?? [])],
-                onClick: () => {
-                  router.push(`/team?tab=${page.id}#${item.anchor}`);
-                },
-              })),
-            ],
-          ),
+            },
+            ...(page.items ?? []).map(item => ({
+              id: `settings-${page.id}-${item.anchor}`,
+              group: GROUP_SETTINGS,
+              leftSection: page.icon,
+              label: item.label,
+              description: page.label,
+              keywords: ['settings', ...(item.keywords ?? [])],
+              onClick: () => {
+                router.push(`/team?tab=${page.id}#${item.anchor}`);
+              },
+            })),
+          ]),
         ];
 
     const colorModeActions: SpotlightActionData[] = COLOR_MODE_ENTRIES.map(
@@ -121,5 +128,5 @@ export const useSettingsSpotlightActions = (): SpotlightActionData[] => {
       },
       ...colorModeActions,
     ];
-  }, [openUserPreferences, router, setUserPreference]);
+  }, [can, isAdmin, openUserPreferences, router, setUserPreference]);
 };

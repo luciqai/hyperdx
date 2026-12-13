@@ -6,13 +6,18 @@ jest.mock('@/controllers/connection', () => ({
 }));
 jest.mock('@/clickhouse', () => ({ ClickhouseClient: mockClickhouseClient }));
 
+import { MCP_TEST_ADMIN_ROLE } from '@/mcp/__tests__/mcpTestUtils';
 import type { McpContext } from '@/mcp/tools/types';
 import {
   getMcpClickhouseClient,
   McpConnectionNotFoundError,
 } from '@/mcp/utils/clickhouse';
 
-const context: McpContext = { teamId: 'team-1', userId: 'user-1' };
+const context: McpContext = {
+  teamId: 'team-1',
+  userId: 'user-1',
+  role: MCP_TEST_ADMIN_ROLE,
+};
 const connection = {
   host: 'http://ch:8123',
   username: 'default',

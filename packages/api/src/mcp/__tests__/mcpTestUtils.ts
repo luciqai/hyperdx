@@ -55,6 +55,20 @@ export function getFirstText(result: CallToolResult): string {
 }
 
 /**
+ * Admin role for tests whose subject is tool behaviour, not permissions.
+ *
+ * McpContext.role is required and a null role denies every tool (the Bearer
+ * path fails closed), so a context literal without this would make every
+ * existing tool test fail with a permission error rather than exercise the
+ * tool. Permission-specific tests build their own restricted roles.
+ */
+export const MCP_TEST_ADMIN_ROLE = {
+  name: 'Admin',
+  isAdmin: true,
+  permissions: {},
+} as const;
+
+/**
  * Errors a client raises when it checks `args` against the tool's advertised
  * input schema before calling it. The server drops unknown nested keys
  * without an error, so calling the tool can't catch these.

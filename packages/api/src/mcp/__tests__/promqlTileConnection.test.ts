@@ -13,10 +13,15 @@ import { DisplayType } from '@hyperdx/common-utils/dist/types';
 import { fromPartial } from '@total-typescript/shoehorn';
 
 import { PromQLQueryError } from '@/controllers/promql';
+import { MCP_TEST_ADMIN_ROLE } from '@/mcp/__tests__/mcpTestUtils';
 import { runPromqlTile } from '@/mcp/tools/query/promqlTile';
 import type { McpContext } from '@/mcp/tools/types';
 
-const context: McpContext = { teamId: 'team-1', userId: 'user-1' };
+const context: McpContext = {
+  teamId: 'team-1',
+  userId: 'user-1',
+  role: MCP_TEST_ADMIN_ROLE,
+};
 
 describe('runPromqlTile connection lookup', () => {
   it('looks the connection up through the MCP connection helper', async () => {
