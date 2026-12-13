@@ -2,7 +2,8 @@ import express from 'express';
 import omit from 'lodash/omit';
 
 import { EXTERNAL_API_RATE_LIMIT_MAX } from '@/config';
-import { validateUserAccessKey } from '@/middleware/auth';
+import { parseBody } from '@/middleware/bodyParser';
+import { orgKeyAuthChain } from '@/middleware/orgApiKeySurface';
 import { noPermissionRequired } from '@/middleware/rbac';
 import alertsRouter from '@/routers/external-api/v2/alerts';
 import chartsRouter from '@/routers/external-api/v2/charts';
@@ -66,17 +67,21 @@ const authAttemptRateLimiter = rateLimiter({
  *
  *  1. `authAttemptRateLimiter` must sit in FRONT of authentication — it meters
  *     failed key guesses, which never reach a later middleware (BUG-8).
- *  2. `validateUserAccessKey` establishes `req.user`.
+ *  2. `orgKeyAuthChain('api')` establishes `req.user` and refuses an org key
+ *     limited to MCP.
  *  3. `defaultRateLimiter` keys on that authenticated user, so it must follow.
+ *  4. `parseBody` runs last, so an anonymous caller can't make the API buffer
+ *     and parse a body before it is rejected.
  *
  * Express flattens an array of handlers, so this mounts identically to listing
- * the three inline. None of them carries an RBAC declaration tag, so the boot
+ * them inline. None of them carries an RBAC declaration tag, so the boot
  * coverage walker still sees each route's own `requirePermission` / `requireAdmin`.
  */
 const authenticatedV2 = [
   authAttemptRateLimiter,
-  validateUserAccessKey,
+  ...orgKeyAuthChain('api'),
   defaultRateLimiter,
+  ...parseBody,
 ];
 
 router.get(

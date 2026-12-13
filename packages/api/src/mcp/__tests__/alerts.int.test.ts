@@ -1396,7 +1396,7 @@ describe('MCP Alert Tools', () => {
         expect(updatedAlert?.tileId).toBeNull();
       });
 
-      describe('note and numConsecutiveWindows', () => {
+      describe('note, numConsecutiveWindows and renotifyIntervalMinutes', () => {
         async function saveExisting(
           alertId: string,
           savedSearchId: string,
@@ -1420,6 +1420,7 @@ describe('MCP Alert Tools', () => {
           const alert = await createTestAlert({
             note: 'Set in the UI',
             numConsecutiveWindows: 4,
+            renotifyIntervalMinutes: 30,
           });
 
           const result = await saveExisting(
@@ -1433,6 +1434,8 @@ describe('MCP Alert Tools', () => {
           expect(output.threshold).toBe(200);
           expect(output.note).toBe('Set in the UI');
           expect(output.numConsecutiveWindows).toBe(4);
+          const persisted = await Alert.findById(alert._id);
+          expect(persisted?.renotifyIntervalMinutes).toBe(30);
         });
 
         it('replaces the stored values when provided', async () => {
@@ -1440,19 +1443,25 @@ describe('MCP Alert Tools', () => {
           const alert = await createTestAlert({
             note: 'Set in the UI',
             numConsecutiveWindows: 4,
+            renotifyIntervalMinutes: 30,
           });
 
           const result = await saveExisting(
             alert._id.toString(),
             alert.savedSearch!.toString(),
             webhook._id.toString(),
-            { note: 'Updated note', numConsecutiveWindows: 2 },
+            {
+              note: 'Updated note',
+              numConsecutiveWindows: 2,
+              renotifyIntervalMinutes: 60,
+            },
           );
 
           expect(result.isError).toBeFalsy();
           const persisted = await Alert.findById(alert._id);
           expect(persisted?.note).toBe('Updated note');
           expect(persisted?.numConsecutiveWindows).toBe(2);
+          expect(persisted?.renotifyIntervalMinutes).toBe(60);
         });
 
         it('clears the stored values when sent as null', async () => {
@@ -1460,19 +1469,25 @@ describe('MCP Alert Tools', () => {
           const alert = await createTestAlert({
             note: 'Set in the UI',
             numConsecutiveWindows: 4,
+            renotifyIntervalMinutes: 30,
           });
 
           const result = await saveExisting(
             alert._id.toString(),
             alert.savedSearch!.toString(),
             webhook._id.toString(),
-            { note: null, numConsecutiveWindows: null },
+            {
+              note: null,
+              numConsecutiveWindows: null,
+              renotifyIntervalMinutes: null,
+            },
           );
 
           expect(result.isError).toBeFalsy();
           const persisted = await Alert.findById(alert._id);
           expect(persisted?.note).toBeNull();
           expect(persisted?.numConsecutiveWindows).toBeNull();
+          expect(persisted?.renotifyIntervalMinutes).toBeNull();
         });
       });
 

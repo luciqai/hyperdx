@@ -1,8 +1,9 @@
-import { createMcpExpressApp } from '@modelcontextprotocol/sdk/server/express.js';
+import { localhostHostValidation } from '@modelcontextprotocol/sdk/server/middleware/hostHeaderValidation.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import express from 'express';
 
-import { validateUserAccessKey } from '@/middleware/auth';
+import { parseBody } from '@/middleware/bodyParser';
+import { orgKeyAuthChain } from '@/middleware/orgApiKeySurface';
 import { setBusinessContext } from '@/utils/instrumentation';
 import logger from '@/utils/logger';
 import rateLimiter, {
@@ -15,7 +16,10 @@ import { createServer } from './mcpServer';
 import { McpContext } from './tools/types';
 import { userAgentClientInfo } from './utils/mcpClient';
 
-const app = createMcpExpressApp();
+// createMcpExpressApp minus its pre-auth JSON parser: bodies are parsed after
+// the access key check.
+const app = express();
+app.use(localhostHostValidation());
 
 const mcpRateLimiter = rateLimiter({
   windowMs: 60 * 1000, // 1 minute
@@ -69,11 +73,14 @@ const methodNotAllowed = (_req: express.Request, res: express.Response) => {
 app.get('/', mcpAuthAttemptRateLimiter, methodNotAllowed);
 app.delete('/', mcpAuthAttemptRateLimiter, methodNotAllowed);
 
+// Fork order: the failed-attempt meter runs before auth, and the throughput
+// limiter after it so rateLimiterKeyGenerator can key on the user.
 app.post(
   '/',
   mcpAuthAttemptRateLimiter,
-  validateUserAccessKey,
+  ...orgKeyAuthChain('mcp'),
   mcpRateLimiter,
+  ...parseBody,
   async (req, res) => {
     const transport = new StreamableHTTPServerTransport({
       sessionIdGenerator: undefined, // stateless

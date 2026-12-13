@@ -2,7 +2,7 @@ import type {
   McpServer,
   ToolCallback,
 } from '@modelcontextprotocol/sdk/server/mcp.js';
-import type { AnyZodObject } from 'zod';
+import type { AnyZodObject } from 'zod/v3';
 
 import type {
   McpContext,
@@ -87,6 +87,10 @@ export function createRegisterTool(
       name,
       {
         ...sdkConfig,
+        // Zod drops unknown keys by default, so a tool would run as if an
+        // unsupported or misspelled option was never sent. Reject them, as the
+        // advertised schema (additionalProperties: false) already says.
+        inputSchema: sdkConfig.inputSchema.strict(),
         annotations: { title: sdkConfig.title, ...sdkConfig.annotations },
       },
       traced,

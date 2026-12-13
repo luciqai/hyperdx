@@ -7,7 +7,7 @@ test.describe('RBAC roles', { tag: ['@rbac', '@full-stack'] }, () => {
   test.beforeEach(async ({ page }) => {
     teamPage = new TeamPage(page);
     await teamPage.goto();
-    await teamPage.openAccessTab();
+    await teamPage.openRolesPage();
   });
 
   test('seeds the three built-in roles', { tag: '@full-stack' }, async () => {

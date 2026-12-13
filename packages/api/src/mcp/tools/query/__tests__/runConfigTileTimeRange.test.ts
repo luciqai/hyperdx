@@ -22,13 +22,19 @@ jest.mock('@/clickhouse', () => ({
 import { SourceKind } from '@hyperdx/common-utils/dist/types';
 import mongoose from 'mongoose';
 
+import { MCP_TEST_ADMIN_ROLE } from '@/mcp/__tests__/mcpTestUtils';
 import {
   buildTile,
   resolveTimeChartRange,
   runConfigTile,
 } from '@/mcp/tools/query/helpers';
+import type { McpContext } from '@/mcp/tools/types';
 
-const teamId = new mongoose.Types.ObjectId().toString();
+const context: McpContext = {
+  teamId: new mongoose.Types.ObjectId().toString(),
+  userId: new mongoose.Types.ObjectId().toString(),
+  role: MCP_TEST_ADMIN_ROLE,
+};
 const sourceId = new mongoose.Types.ObjectId().toString();
 const connectionId = new mongoose.Types.ObjectId().toString();
 
@@ -152,7 +158,12 @@ describe('resolveTimeChartRange', () => {
 
 describe('runConfigTile query window', () => {
   it('queries a line tile over whole buckets with an exclusive end', async () => {
-    await runConfigTile(teamId, countTile({ displayType: 'line' }), start, end);
+    await runConfigTile(
+      context,
+      countTile({ displayType: 'line' }),
+      start,
+      end,
+    );
 
     expect(queriedConfig()).toMatchObject({
       granularity: '1 minute',
@@ -164,7 +175,7 @@ describe('runConfigTile query window', () => {
   it.each(['stacked_bar', 'stacked_line'])(
     'queries a %s tile the same way',
     async displayType => {
-      await runConfigTile(teamId, countTile({ displayType }), start, end);
+      await runConfigTile(context, countTile({ displayType }), start, end);
 
       expect(queriedConfig()).toMatchObject({
         granularity: '1 minute',
@@ -176,7 +187,7 @@ describe('runConfigTile query window', () => {
 
   it('aligns to the granularity the caller asked for', async () => {
     await runConfigTile(
-      teamId,
+      context,
       countTile({ displayType: 'line' }),
       start,
       end,
@@ -192,7 +203,7 @@ describe('runConfigTile query window', () => {
 
   it('keeps the exact range when the tile turns alignment off', async () => {
     await runConfigTile(
-      teamId,
+      context,
       countTile({ displayType: 'line', alignDateRangeToGranularity: false }),
       start,
       end,
@@ -209,7 +220,7 @@ describe('runConfigTile query window', () => {
     mockGetSource.mockResolvedValue(metricSource);
 
     await runConfigTile(
-      teamId,
+      context,
       increaseTile({ displayType: 'line' }),
       start,
       end,
@@ -227,7 +238,7 @@ describe('runConfigTile query window', () => {
     mockGetSource.mockResolvedValue(metricSource);
 
     await runConfigTile(
-      teamId,
+      context,
       increaseTile({ displayType: 'number' }),
       start,
       end,
@@ -242,7 +253,7 @@ describe('runConfigTile query window', () => {
 
   it('leaves a table tile on the exact, end-inclusive range', async () => {
     await runConfigTile(
-      teamId,
+      context,
       countTile({ displayType: 'table', groupBy: 'ServiceName' }),
       start,
       end,

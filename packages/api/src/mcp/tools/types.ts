@@ -8,7 +8,7 @@ import type {
   GetPromptResult,
   ToolAnnotations,
 } from '@modelcontextprotocol/sdk/types.js';
-import type { AnyZodObject, ZodTypeAny } from 'zod';
+import type { AnyZodObject, ZodTypeAny } from 'zod/v3';
 
 import type { ToolBehaviorAnnotations } from '@/mcp/tools/annotations';
 import type { McpClientInfo } from '@/mcp/utils/mcpClient';

@@ -1,7 +1,7 @@
 import type { InstallationApiResponse } from '@hyperdx/common-utils/dist/types';
 import express from 'express';
 import { serializeError } from 'serialize-error';
-import { z } from 'zod';
+import { z } from 'zod/v3';
 import { validateRequest } from 'zod-express-middleware';
 
 import * as config from '@/config';
@@ -12,6 +12,11 @@ import {
   handleGoogleAuthError,
   redirectToDashboard,
 } from '@/middleware/auth';
+import { parsePublicBody } from '@/middleware/bodyParser';
+import {
+  loginRateLimiter,
+  markRejectedLogin,
+} from '@/middleware/loginRateLimiter';
 import { noPermissionRequired } from '@/middleware/rbac';
 import TeamInvite from '@/models/teamInvite';
 import User from '@/models/user'; // TODO -> do not import model directly
@@ -84,11 +89,14 @@ router.get(
 router.post(
   '/login/password',
   noPermissionRequired('public'),
+  parsePublicBody,
+  loginRateLimiter,
   passport.authenticate('local', {
     failWithError: true,
     failureMessage: true,
   }),
   redirectToDashboard,
+  markRejectedLogin,
   handleAuthError,
 );
 
@@ -117,6 +125,7 @@ if (config.IS_GOOGLE_AUTH_ENABLED) {
 router.post(
   '/register/password',
   noPermissionRequired('public'),
+  parsePublicBody,
   validateRequest({ body: registrationSchema }),
   async (req, res, next) => {
     try {
@@ -200,6 +209,7 @@ router.get('/logout', noPermissionRequired('public'), (req, res, next) => {
 router.post(
   '/team/setup/:token',
   noPermissionRequired('public'),
+  parsePublicBody,
   async (req, res, next) => {
     try {
       const { password } = req.body;

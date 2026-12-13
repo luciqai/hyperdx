@@ -6,7 +6,7 @@ import { isPromqlSavedChartConfig } from '@hyperdx/common-utils/dist/guards';
 import type { DashboardContainer } from '@hyperdx/common-utils/dist/types';
 import { uniq } from 'lodash';
 import mongoose from 'mongoose';
-import { z } from 'zod';
+import { z } from 'zod/v3';
 
 import * as config from '@/config';
 import { recordDashboardOnboardingIfHasTiles } from '@/controllers/dashboard';
@@ -43,7 +43,7 @@ import {
   getSavedFilterValueWarnings,
   getTileVariableWarnings,
 } from './validation';
-import { withResolvedFilterVariableNames } from './variables';
+import { toMcpOutputFilters } from './variables';
 
 export function registerSaveDashboard({
   context,
@@ -245,9 +245,7 @@ async function createDashboard({
         text: JSON.stringify(
           {
             ...externalDashboard,
-            filters: withResolvedFilterVariableNames(
-              externalDashboard.filters ?? [],
-            ),
+            filters: toMcpOutputFilters(externalDashboard.filters ?? []),
             ...(frontendUrl
               ? { url: `${frontendUrl}/dashboards/${newDashboard._id}` }
               : {}),
@@ -447,6 +445,7 @@ async function updateDashboard({
     teamId,
     internalTiles,
     existingTileIds,
+    filters: updatedDashboard.filters,
   });
 
   recordDashboardOnboardingIfHasTiles(userId, updatedDashboard.tiles);
@@ -461,9 +460,7 @@ async function updateDashboard({
         text: JSON.stringify(
           {
             ...externalDashboard,
-            filters: withResolvedFilterVariableNames(
-              externalDashboard.filters ?? [],
-            ),
+            filters: toMcpOutputFilters(externalDashboard.filters ?? []),
             ...(frontendUrl
               ? { url: `${frontendUrl}/dashboards/${updatedDashboard._id}` }
               : {}),

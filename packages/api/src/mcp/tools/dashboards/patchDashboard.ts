@@ -78,6 +78,11 @@ export function registerPatchDashboard({
           'tileId and tile must both be provided or both omitted.',
         );
       }
+      if (inputTile?.id !== undefined && inputTile.id !== tileId) {
+        return mcpUserError(
+          `tile.id "${inputTile.id}" does not match tileId "${tileId}". A patch cannot change a tile's ID.`,
+        );
+      }
 
       const existingDashboard = await Dashboard.findOne({
         _id: dashboardId,
@@ -259,6 +264,7 @@ export function registerPatchDashboard({
           teamId,
           internalTiles: patchedTileInDb,
           existingTileIds,
+          filters: updatedDashboard.filters,
         });
       }
 

@@ -35,6 +35,8 @@ const AUTH_ERROR_MESSAGES: Record<string, string> = {
   passwordAuthNotAllowed:
     'Password authentication is not allowed by your team admin.',
   teamAlreadyExists: 'Team already exists, please login instead.',
+  tooManyAttempts:
+    'Too many failed login attempts. Please wait a few minutes and try again.',
   googleEmailUnverified:
     'Your Google email address is not verified. Verify it with Google and try again.',
   googleDomainNotAllowed:
