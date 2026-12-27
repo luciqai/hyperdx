@@ -29,8 +29,11 @@ import {
   mapKeyBy,
   mergePath,
   orderByAfterRemovingSelectItem,
+  orderByAfterRemovingSelectItems,
+  orderByAfterSelectChange,
   parseTimestampToMs,
   resolveConditionalColor,
+  selectItemsWithRemovedAlias,
   stripTrailingSlash,
   useQueryHistory,
   withMapKeyAlias,
@@ -53,6 +56,10 @@ describe('formatAttributeClause', () => {
     expect(formatAttributeClause('data', 'user-id', "O'Brien", true)).toBe(
       "data['user-id']='O''Brien'",
     );
+
+    expect(formatAttributeClause('data', "k' OR 1=1 --\\", 'v', true)).toBe(
+      "data['k'' OR 1=1 --\\\\']='v'",
+    );
   });
 
   it('should format lucene attribute clause correctly', () => {
@@ -70,6 +77,10 @@ describe('formatAttributeClause', () => {
 
     expect(formatAttributeClause('data', 'user-id', 'say "hello"', false)).toBe(
       'data.user-id:"say \\"hello\\""',
+    );
+
+    expect(formatAttributeClause('data', 'k OR x', 'v\\', false)).toBe(
+      'data.k\\ OR\\ x:"v\\\\"',
     );
   });
 
@@ -1326,6 +1337,15 @@ describe('mergePath', () => {
       );
     });
 
+    it('escapes backticks and backslashes in keys', () => {
+      expect(mergePath(['BodyJson', 'a`b', 'c\\'], ['BodyJson'])).toBe(
+        'BodyJson.`a\\`b`.`c\\\\`',
+      );
+      expect(mergePath(['BodyJson', '`a` OR 1=1 OR `b`'], ['BodyJson'])).toBe(
+        'BodyJson.`\\`a\\` OR 1=1 OR \\`b\\``',
+      );
+    });
+
     // Without array positions a numeric segment is a JSON object key, as
     // before: facet keys come from the JSON schema, where `1` is a real key.
     it('keeps a numeric segment as a quoted key when no array positions are given', () => {
@@ -1568,6 +1588,129 @@ describe('orderByAfterRemovingSelectItem', () => {
     ).toBe('"http.method" DESC');
   });
 
+  it('drops a sort on an alias written without quotes', () => {
+    expect(
+      orderByAfterRemovingSelectItem(
+        'upper(Body) AS message',
+        'message DESC',
+        'Timestamp DESC',
+      ),
+    ).toBe('Timestamp DESC');
+    expect(
+      orderByAfterRemovingSelectItem(
+        'upper(Body) AS message',
+        '`message` ASC, Timestamp DESC',
+        'Timestamp DESC',
+      ),
+    ).toBe('Timestamp DESC');
+  });
+
+  it('keeps a sort when the alias is still in the new SELECT', () => {
+    expect(
+      selectItemsWithRemovedAlias(
+        ['upper(Body) AS message'],
+        'lower(Body) AS message',
+      ),
+    ).toEqual([]);
+    expect(
+      selectItemsWithRemovedAlias(
+        ['upper(Body) as message'],
+        'upper(Body) AS message',
+      ),
+    ).toEqual([]);
+    expect(
+      selectItemsWithRemovedAlias(
+        ['upper(Body) AS message'],
+        'lower(Body) AS "message"',
+      ),
+    ).toEqual([]);
+    expect(
+      orderByAfterRemovingSelectItems(
+        selectItemsWithRemovedAlias(
+          ['upper(Body) AS message'],
+          'lower(Body) AS message',
+        ),
+        'message DESC',
+        'Timestamp DESC',
+      ),
+    ).toBe('message DESC');
+    expect(
+      selectItemsWithRemovedAlias(
+        ['upper(Body) AS message', 'Body'],
+        'lower(Body) AS note',
+      ),
+    ).toEqual(['upper(Body) AS message', 'Body']);
+  });
+
+  it('keeps a sort on an alias the default SELECT still defines after Reset', () => {
+    const defaultSelect = 'upper(Body) AS message, Timestamp';
+    expect(
+      orderByAfterRemovingSelectItems(
+        selectItemsWithRemovedAlias(['lower(Body) AS message'], defaultSelect),
+        'message DESC',
+        '',
+        'Timestamp DESC',
+      ),
+    ).toBe('message DESC');
+  });
+
+  it('does not restore a saved sort that still names the removed alias', () => {
+    expect(
+      orderByAfterRemovingSelectItem(
+        'upper(Body) AS message',
+        'message DESC',
+        'message DESC',
+        'Timestamp DESC',
+      ),
+    ).toBe('Timestamp DESC');
+    expect(
+      orderByAfterRemovingSelectItem(
+        'upper(Body) AS message',
+        'message DESC',
+        'message DESC, ServiceName ASC',
+        'Timestamp DESC',
+      ),
+    ).toBe('ServiceName ASC');
+  });
+
+  it('strips a saved sort when the form sort is empty', () => {
+    expect(
+      orderByAfterRemovingSelectItem(
+        'upper(Body) AS message',
+        '',
+        'message DESC',
+        'Timestamp DESC',
+      ),
+    ).toBe('Timestamp DESC');
+    expect(
+      orderByAfterRemovingSelectItem(
+        'upper(Body) AS message',
+        '',
+        'message DESC, ServiceName ASC',
+        'Timestamp DESC',
+      ),
+    ).toBe('ServiceName ASC');
+    expect(
+      orderByAfterRemovingSelectItem(
+        'upper(Body) AS message',
+        '',
+        'Timestamp DESC',
+        'ServiceName ASC',
+      ),
+    ).toBe('');
+  });
+
+  it('strips every removed alias from the saved sort at once', () => {
+    expect(
+      orderByAfterRemovingSelectItems(
+        ['upper(Body) AS message', 'lower(ServiceName) AS service'],
+        'message DESC',
+        'message DESC, service DESC',
+        'Timestamp DESC',
+      ),
+    ).toBe('Timestamp DESC');
+  });
+
   it('keeps a comma inside a backtick-quoted sort name', () => {
     expect(
       orderByAfterRemovingSelectItem(
@@ -1576,6 +1719,84 @@ describe('orderByAfterRemovingSelectItem', () => {
         'Timestamp DESC',
       ),
     ).toBe('`a,b` DESC');
+  });
+
+  it('drops a sort on the alias when the key has modifiers after it', () => {
+    expect(
+      orderByAfterRemovingSelectItem(
+        'upper(Body) AS message',
+        "message DESC NULLS LAST, `message` ASC COLLATE 'en', Timestamp DESC",
+        'Timestamp DESC',
+      ),
+    ).toBe('Timestamp DESC');
+  });
+
+  it('keeps a sort on a different name that starts with the alias', () => {
+    expect(
+      orderByAfterRemovingSelectItem(
+        'upper(Body) AS message',
+        'message_id DESC',
+        'Timestamp DESC',
+      ),
+    ).toBe('message_id DESC');
+  });
+});
+
+describe('orderByAfterSelectChange', () => {
+  const change = (
+    prevSelect: string,
+    nextSelect: string,
+    orderBy: string,
+    fallbackOrderBy = 'Timestamp DESC',
+  ) =>
+    orderByAfterSelectChange({
+      prevSelect,
+      nextSelect,
+      orderBy,
+      fallbackOrderBy,
+      sourceOrderBy: 'Timestamp DESC',
+    });
+
+  it('leaves the sort alone when no column left the list', () => {
+    expect(change('Timestamp', 'Timestamp, Body', 'Body ASC')).toBe('Body ASC');
+    expect(change('Timestamp, Body', 'Body, Timestamp', '')).toBe('');
+  });
+
+  it('drops the sort on the alias of a column that left', () => {
+    expect(
+      change(
+        'Timestamp, upper(Body) AS message',
+        'Timestamp',
+        'message DESC, Timestamp ASC',
+      ),
+    ).toBe('Timestamp ASC');
+  });
+
+  it('keeps the sort when the alias is still defined, even on a new expression', () => {
+    expect(
+      change(
+        'Timestamp, upper(Body) AS message',
+        'Timestamp, lower(Body) AS message',
+        'message DESC',
+      ),
+    ).toBe('message DESC');
+  });
+
+  it('falls back when every sort key went with its column', () => {
+    expect(
+      change('Timestamp, upper(Body) AS message', 'Timestamp', 'message DESC'),
+    ).toBe('Timestamp DESC');
+  });
+
+  it('strips the alias from the fallback sort when the form sort is empty', () => {
+    expect(
+      change(
+        'Timestamp, upper(Body) AS message',
+        'Timestamp',
+        '',
+        'message DESC, ServiceName ASC',
+      ),
+    ).toBe('ServiceName ASC');
   });
 });
 

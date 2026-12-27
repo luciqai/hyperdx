@@ -9,7 +9,12 @@ import {
   tcFromSource,
   unquoteIdentifier,
 } from '@hyperdx/common-utils/dist/core/metadata';
-import { splitAndTrimWithBracket } from '@hyperdx/common-utils/dist/core/utils';
+import {
+  ensureQuotedSqlIdentifier,
+  escapeLuceneField,
+  escapeLucenePhrase,
+  splitAndTrimWithBracket,
+} from '@hyperdx/common-utils/dist/core/utils';
 import {
   CATEGORICAL_PALETTE_TOKENS,
   ChartPaletteToken,
@@ -1193,10 +1198,7 @@ export const mergePath = (
       if (arrayIndexes?.has(i + 1) && /^\d+$/.test(v)) {
         return `${expr}[${Number(v) + 1}]`;
       }
-      const quoted = v
-        .split('.')
-        .map(v => (v.startsWith('`') && v.endsWith('`') ? v : `\`${v}\``))
-        .join('.');
+      const quoted = v.split('.').map(ensureQuotedSqlIdentifier).join('.');
       return `${expr}.${quoted}`;
     }, key);
   }
@@ -1238,6 +1240,26 @@ export const selectItemExpression = (item: string): string =>
 const selectItemAlias = (item: string): string | undefined => {
   const alias = SELECT_ALIAS_REGEX.exec(item)?.[1];
   return alias == null ? undefined : unquoteIdentifier(alias);
+};
+
+/**
+ * Removed SELECT items whose alias left with them. Rewriting the expression,
+ * or the casing of AS, keeps the alias, so a sort on it still resolves.
+ */
+export const selectItemsWithRemovedAlias = (
+  removedItems: readonly string[],
+  nextSelect: string,
+): string[] => {
+  const keptAliases = new Set(
+    splitAndTrimWithBracket(nextSelect).flatMap(item => {
+      const alias = selectItemAlias(item);
+      return alias == null ? [] : [alias];
+    }),
+  );
+  return removedItems.filter(item => {
+    const alias = selectItemAlias(item);
+    return alias == null || !keptAliases.has(alias);
+  });
 };
 
 /**
@@ -1287,31 +1309,108 @@ export const withMapKeyAlias = (
   return `${column} AS "${key}"`;
 };
 
+/** Drop ORDER BY keys that name one of these aliases. Undefined when none did. */
+const orderByWithoutAliases = (
+  orderBy: string,
+  aliases: readonly string[],
+): string | undefined => {
+  if (aliases.length === 0) return undefined;
+  // An alias can be written bare, double-quoted, or backtick-quoted in ORDER BY
+  const aliasForms = aliases.flatMap(alias => [
+    alias,
+    `"${alias}"`,
+    `\`${alias}\``,
+  ]);
+  // The alias may be followed by ASC/DESC, NULLS FIRST/LAST, COLLATE, or
+  // WITH FILL, so match it as the key's leading token.
+  const sortsByAlias = (key: string) =>
+    aliasForms.some(
+      form =>
+        key === form || (key.startsWith(form) && /\s/.test(key[form.length])),
+    );
+  const keys = splitAndTrimWithBracket(orderBy);
+  const kept = keys.filter(key => !sortsByAlias(key));
+  if (kept.length === keys.length) return undefined;
+  return kept.join(', ');
+};
+
 /**
- * The sort to keep once a SELECT item is removed. Sorting on an aliased column
- * from the table header orders by the alias itself (`"service.name" DESC`),
- * which stops resolving once the item is gone. Each top-level key that sorts
- * by that alias is dropped. The default sort is used only when none remain.
+ * The sort to keep once SELECT items are removed. Sorting on an aliased
+ * column orders by the alias itself (`"service.name" DESC`), which stops
+ * resolving once the item is gone. Each top-level key that sorts by one of
+ * those aliases is dropped. When none remain, the fallback sort is used with
+ * the same keys removed: a saved search's sort is that fallback, so it can
+ * still name the alias. The source default is used when that leaves nothing.
+ * An empty orderBy means "use the fallback", so the fallback is stripped too
+ * rather than left to apply unchanged.
  */
+export const orderByAfterRemovingSelectItems = (
+  items: readonly string[],
+  orderBy: string,
+  defaultOrderBy: string,
+  sourceOrderBy = '',
+): string => {
+  const aliases = items.flatMap(item => {
+    const alias = selectItemAlias(item);
+    return alias == null ? [] : [alias];
+  });
+  const explicit = orderBy.trim();
+  if (explicit !== '') {
+    const next = orderByWithoutAliases(explicit, aliases);
+    if (next == null) return orderBy;
+    if (next !== '') return next;
+  }
+  const fallback = orderByWithoutAliases(defaultOrderBy, aliases);
+  if (fallback == null) return explicit === '' ? orderBy : defaultOrderBy;
+  if (fallback !== '') return fallback;
+  return sourceOrderBy;
+};
+
+/**
+ * The sort to keep after the SELECT list changes from one clause to another.
+ * Items that left the list take the sorts on their aliases with them, unless
+ * the new list still defines that alias. See orderByAfterRemovingSelectItems
+ * for what replaces a sort that is dropped.
+ */
+export const orderByAfterSelectChange = ({
+  prevSelect,
+  nextSelect,
+  orderBy,
+  fallbackOrderBy,
+  sourceOrderBy = '',
+}: {
+  prevSelect: string;
+  nextSelect: string;
+  /** The sort in the search form. "" means the fallback is in use. */
+  orderBy: string;
+  /** The saved search's sort when one is loaded, else the source's. */
+  fallbackOrderBy: string;
+  sourceOrderBy?: string;
+}): string => {
+  const kept = splitAndTrimWithBracket(nextSelect);
+  const removed = splitAndTrimWithBracket(prevSelect).filter(
+    item => !kept.includes(item),
+  );
+  return orderByAfterRemovingSelectItems(
+    selectItemsWithRemovedAlias(removed, nextSelect),
+    orderBy,
+    fallbackOrderBy,
+    sourceOrderBy,
+  );
+};
+
 export const orderByAfterRemovingSelectItem = (
   item: string,
   orderBy: string,
   defaultOrderBy: string,
-): string => {
-  const alias = selectItemAlias(item);
-  if (alias == null) {
-    return orderBy;
-  }
-  const quoted = `"${alias}"`;
-  const keys = splitAndTrimWithBracket(orderBy);
-  const kept = keys.filter(
-    key => key.replace(/\s+(ASC|DESC)$/i, '') !== quoted,
+  sourceOrderBy = '',
+): string =>
+  orderByAfterRemovingSelectItems(
+    [item],
+    orderBy,
+    defaultOrderBy,
+    sourceOrderBy,
   );
-  if (kept.length === keys.length) {
-    return orderBy;
-  }
-  return kept.length === 0 ? defaultOrderBy : kept.join(', ');
-};
 
 const _useTry = <T>(fn: () => T): [null | Error | unknown, null | T] => {
   let output = null;
@@ -1338,10 +1437,6 @@ function escapeSqlValueSingleQuoted(value: string): string {
   return value.replace(/\\/g, '\\\\').replace(/'/g, "''");
 }
 
-function escapeLuceneDoubleQuoted(value: string): string {
-  return value.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
-}
-
 export function formatAttributeClause(
   column: string,
   field: string,
@@ -1349,8 +1444,8 @@ export function formatAttributeClause(
   isSql: boolean,
 ): string {
   return isSql
-    ? `${column}['${field}']='${escapeSqlValueSingleQuoted(value)}'`
-    : `${column}.${field}:"${escapeLuceneDoubleQuoted(value)}"`;
+    ? `${column}['${escapeSqlValueSingleQuoted(field)}']='${escapeSqlValueSingleQuoted(value)}'`
+    : `${column}.${escapeLuceneField(field)}:"${escapeLucenePhrase(value)}"`;
 }
 
 export function formatColumnEquals(
@@ -1361,7 +1456,7 @@ export function formatColumnEquals(
   if (isSql) {
     return `${column} = '${escapeSqlValueSingleQuoted(value)}'`;
   }
-  return `${column}:"${escapeLuceneDoubleQuoted(value)}"`;
+  return `${column}:"${escapeLucenePhrase(value)}"`;
 }
 
 /**

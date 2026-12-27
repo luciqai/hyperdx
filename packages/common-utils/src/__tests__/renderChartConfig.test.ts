@@ -790,8 +790,7 @@ describe('renderChartConfig', () => {
     expect(sql).not.toContain('$__');
     expect(sql).toContain('fromUnixTimestamp64Milli(');
     expect(sql).toContain('INTERVAL 5 minute');
-    // parameterizedQueryToSql inlines Identifier params without backticks
-    expect(sql).toContain('FROM default.logs');
+    expect(sql).toContain('FROM `default`.`logs`');
   });
 
   describe('seriesLimit (group-by series cap)', () => {
@@ -1747,7 +1746,7 @@ describe('renderChartConfig', () => {
       expect(sql).toContain(
         `FROM Source WHERE TimeUnix >= fromUnixTimestamp64Milli(${unalignedStartMs}) GROUP BY`,
       );
-      expect(sql).toMatch(/AS "Value" FROM Bucketed$/);
+      expect(sql).toMatch(/AS "Value" FROM `Bucketed`$/);
       expect(sql).not.toContain('`__hdx_time_bucket2` >=');
     });
 
@@ -1760,8 +1759,8 @@ describe('renderChartConfig', () => {
       expect(sql).toContain(
         `FROM Source WHERE TimeUnix > fromUnixTimestamp64Milli(${unalignedStartMs}) GROUP BY`,
       );
-      expect(sql).toMatch(/AS "Value" FROM Bucketed$/);
-      expect(sql).not.toContain('FROM Bucketed WHERE');
+      expect(sql).toMatch(/AS "Value" FROM `Bucketed`$/);
+      expect(sql).not.toContain('FROM `Bucketed` WHERE');
     });
 
     it('reads the last value of a counter without an aggregation with no outer range filter', async () => {
@@ -1770,7 +1769,9 @@ describe('renderChartConfig', () => {
         { metricType: MetricsDataType.Sum },
         { dateRange: [new Date(unalignedStartMs), new Date(RANGE_END_MS)] },
       );
-      expect(sql).toMatch(/SELECT last_value\(Sum\) AS "Value" FROM Bucketed$/);
+      expect(sql).toMatch(
+        /SELECT last_value\(Sum\) AS "Value" FROM `Bucketed`$/,
+      );
     });
 
     it('limits a grouped counter to its top groups with only the membership predicate in the outer WHERE', async () => {
@@ -1780,7 +1781,7 @@ describe('renderChartConfig', () => {
         displayType: DisplayType.Table,
       });
       expect(sql).toMatch(
-        /AS "Value",ServiceName FROM Bucketed WHERE \(tuple\(ServiceName\) IN \(SELECT `group` FROM TopGroups\)\) GROUP BY ServiceName$/,
+        /AS "Value",ServiceName FROM `Bucketed` WHERE \(tuple\(ServiceName\) IN \(SELECT `group` FROM TopGroups\)\) GROUP BY ServiceName$/,
       );
       expect(sql).not.toContain('`__hdx_time_bucket2` >=');
     });
@@ -1791,7 +1792,7 @@ describe('renderChartConfig', () => {
         granularity: '1 minute',
       });
       expect(sql).toContain(
-        `FROM Bucketed WHERE (\`__hdx_time_bucket2\` >= fromUnixTimestamp64Milli(${RANGE_START_MS}) AND \`__hdx_time_bucket2\` <= fromUnixTimestamp64Milli(${RANGE_END_MS}))`,
+        `FROM \`Bucketed\` WHERE (\`__hdx_time_bucket2\` >= fromUnixTimestamp64Milli(${RANGE_START_MS}) AND \`__hdx_time_bucket2\` <= fromUnixTimestamp64Milli(${RANGE_END_MS}))`,
       );
     });
 
@@ -2132,7 +2133,7 @@ describe('renderChartConfig', () => {
       const sql = parameterizedQueryToSql(generatedSql);
 
       // Alias is defined in the rebuilt pattern query...
-      expect(sql).toContain('(ServiceName) AS service');
+      expect(sql).toContain('(ServiceName) AS `service`');
       // ...and the filter still references it.
       expect(sql).toContain("service = 'api'");
     });
@@ -5343,7 +5344,7 @@ describe('renderChartConfig', () => {
       // substitution runs before the metric translation builds that CTE —
       // afterwards the CTE body is already rendered SQL text.
       expect(sql).toMatch(
-        /FROM default\.otel_metrics_gauge[\s\S]*ServiceName IN \('api', 'web'\)[\s\S]*FROM Bucketed/,
+        /FROM `default`\.`otel_metrics_gauge`[\s\S]*ServiceName IN \('api', 'web'\)[\s\S]*FROM `Bucketed`/,
       );
       expect(sql).not.toContain('$service');
       expect(sql).not.toContain('$__filter');
@@ -5374,7 +5375,7 @@ describe('renderChartConfig', () => {
       // its own CTE scaffolding), each carrying both expansions.
       expect(sql.match(/UNION ALL/g)).toHaveLength(2);
       expect(sql.match(/ServiceName IN \('api', 'web'\)/g)).toHaveLength(6);
-      expect(sql).toContain('FROM default.otel_metrics_sum');
+      expect(sql).toContain('FROM `default`.`otel_metrics_sum`');
       expect(sql).not.toContain('$service');
       expect(sql).not.toContain('$__filter');
     });

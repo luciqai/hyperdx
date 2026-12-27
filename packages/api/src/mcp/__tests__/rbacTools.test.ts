@@ -70,6 +70,19 @@ describe('MCP tool RBAC', () => {
     expect(text).toContain('dashboards: manage');
   });
 
+  it.each([
+    ['clickstack_delete_alert', 'alerts: manage'],
+    ['clickstack_delete_saved_search', 'savedSearches: manage'],
+  ])('blocks ReadOnly from %s', async (tool, required) => {
+    const c = await createTestClient(ctx(READONLY));
+    const res = await callTool(c, tool, {
+      id: new Types.ObjectId().toString(),
+    });
+    const text = getFirstText(res);
+    expect(denied(text)).toBe(true);
+    expect(text).toContain(required);
+  });
+
   it('blocks ReadOnly from reading webhooks (webhooks: none)', async () => {
     const c = await createTestClient(ctx(READONLY));
     const res = await callTool(c, 'clickstack_get_webhook', {});

@@ -9,11 +9,12 @@ import {
 } from '@/controllers/favorite';
 import { getNonNullUserWithTeam } from '@/middleware/auth';
 import { noPermissionRequired } from '@/middleware/rbac';
+import { FAVORITE_RESOURCE_TYPES } from '@/models/favorite';
 import { objectIdSchema } from '@/utils/zod';
 
 const router = express.Router();
 
-const resourceTypeSchema = z.enum(['dashboard', 'savedSearch']);
+const resourceTypeSchema = z.enum(FAVORITE_RESOURCE_TYPES);
 
 // Favorites are keyed on {team, user, resourceType, resourceId} — genuinely
 // per-user state that no other member can observe, so nothing to gate.

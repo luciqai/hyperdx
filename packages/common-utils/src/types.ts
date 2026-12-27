@@ -1,6 +1,8 @@
 import objectHash from 'object-hash';
 import { z } from 'zod/v3';
 
+import { EXTENSION_ONBOARDING_TASK_IDS } from './extensions/onboardingTasks';
+
 // Basic Enums
 export enum MetricsDataType {
   Gauge = 'gauge',
@@ -3095,6 +3097,11 @@ export const SessionSourceSchema = BaseSourceSchema.extend({
 
   // Optional fields for sessions
   resourceAttributesExpression: z.string().optional(),
+  /**
+   * Seek the replay player without rrweb's virtual DOM. Off by
+   * default because long jumps can be slower without it.
+   */
+  disableReplayVirtualDom: z.boolean().optional(),
 });
 
 /**
@@ -3727,16 +3734,24 @@ export type InstallationApiResponse = z.infer<
 //
 // SSOT for product-usage tasks. UI copy/hrefs live in the frontend registry
 // (typed Record<OnboardingTaskId>), which compile-errors until a new key gets
-// copy + a link. Declaration order is the checklist display order; membership
-// (not order) is what the API enum and persisted subdoc rely on.
-export const ONBOARDING_TASK_IDS = [
+// copy + a link. Membership is what the API enum and persisted subdoc rely on;
+// the checklist's display order is CHECKLIST_TASK_ORDER in the frontend.
+const BASE_ONBOARDING_TASK_IDS = [
   'advancedQuery',
   'dashboard',
   'alert',
   'mcp',
 ] as const;
 
+export const ONBOARDING_TASK_IDS = [
+  ...BASE_ONBOARDING_TASK_IDS,
+  ...EXTENSION_ONBOARDING_TASK_IDS,
+] as const;
+
 export type OnboardingTaskId = (typeof ONBOARDING_TASK_IDS)[number];
+export type BaseOnboardingTaskId = (typeof BASE_ONBOARDING_TASK_IDS)[number];
+export type ExtensionOnboardingTaskId =
+  (typeof EXTENSION_ONBOARDING_TASK_IDS)[number];
 
 // True only for a real 24-hex Mongo ObjectId. The all-in-one-noauth image
 // injects a synthetic `_local_user_` id server-side, which mongoose casts to an
