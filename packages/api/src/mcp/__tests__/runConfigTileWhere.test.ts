@@ -29,11 +29,16 @@ jest.mock('@/utils/trimToolResponse', () => ({
 import { SourceKind } from '@hyperdx/common-utils/dist/types';
 import mongoose from 'mongoose';
 
+import { MCP_TEST_ADMIN_ROLE } from '@/mcp/__tests__/mcpTestUtils';
 import { buildTile, runConfigTile } from '@/mcp/tools/query/helpers';
 
 const sourceId = new mongoose.Types.ObjectId().toString();
 const connectionId = new mongoose.Types.ObjectId().toString();
-const context = { teamId: 'team-1', userId: 'user-1' };
+const context = {
+  teamId: 'team-1',
+  userId: 'user-1',
+  role: MCP_TEST_ADMIN_ROLE,
+};
 const start = new Date('2026-11-16T11:00:00.000Z');
 const end = new Date('2026-11-16T12:00:00.000Z');
 

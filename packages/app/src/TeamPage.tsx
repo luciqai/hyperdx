@@ -14,6 +14,8 @@ import {
 import { notifications } from '@mantine/notifications';
 import { IconExternalLink, IconPencil } from '@tabler/icons-react';
 
+import { useMyPermissions } from '@/hooks/useMyPermissions';
+
 import { PageHeader } from './components/PageHeader';
 import ApiKeysSection from './components/TeamSettings/ApiKeysSection';
 import ConnectionsSection from './components/TeamSettings/ConnectionsSection';
@@ -21,8 +23,10 @@ import IacMigrationSection from './components/TeamSettings/IacMigrationSection';
 import IntegrationsSection from './components/TeamSettings/IntegrationsSection';
 import McpServerSection from './components/TeamSettings/McpServerSection';
 import OrgApiKeysSection from './components/TeamSettings/OrgApiKeysSection';
+import RbacRolesSection from './components/TeamSettings/RbacRolesSection';
 import SecurityPoliciesSection from './components/TeamSettings/SecurityPoliciesSection';
 import {
+  canSeeSettingsPage,
   resolveSettingsPage,
   SETTINGS_PAGES,
   SettingsPageId,
@@ -52,6 +56,8 @@ function renderSettingsPage(
       return <TeamQueryConfigSection />;
     case 'members':
       return <TeamMembersSection />;
+    case 'roles':
+      return <RbacRolesSection />;
     case 'security-policies':
       return (
         <SecurityPoliciesSection allowedAuthMethods={allowedAuthMethods} />
@@ -80,7 +86,15 @@ export default function TeamPage() {
   const allowedAuthMethods = team?.allowedAuthMethods ?? [];
   const hasAllowedAuthMethods = allowedAuthMethods.length > 0;
 
-  const hasAdminAccess = true;
+  // Gate each section on the permission its own data needs. A section whose
+  // read permission is missing would otherwise render and 403 on load, which
+  // is worse than not offering it: `connections: none` is the default for both
+  // Member and ReadOnly, so that was every non-admin's Team Settings.
+  const {
+    isAdmin: hasAdminAccess,
+    can,
+    isLoading: isLoadingPermissions,
+  } = useMyPermissions();
   const [isEditingTeamName, setIsEditingTeamName] = useState(false);
   const form = useForm<{ name: string }>({
     defaultValues: { name: team?.name },
@@ -112,7 +126,9 @@ export default function TeamPage() {
   );
 
   const pages = SETTINGS_PAGES.filter(
-    page => !page.requiresAuthPolicy || hasAllowedAuthMethods,
+    page =>
+      (!page.requiresAuthPolicy || hasAllowedAuthMethods) &&
+      canSeeSettingsPage(page, { isAdmin: hasAdminAccess, can }),
   );
   const queryTab =
     typeof router.query.tab === 'string' ? router.query.tab : null;
@@ -136,7 +152,7 @@ export default function TeamPage() {
   // Rewrite old and missing `?tab=` values to the page being shown. Waits for
   // the team so a security policies link isn't redirected before it loads.
   useEffect(() => {
-    if (!router.isReady || team == null) return;
+    if (!router.isReady || team == null || isLoadingPermissions) return;
     if (queryTab === activeId && !legacyAnchor) return;
     void router.replace(
       {
@@ -148,7 +164,15 @@ export default function TeamPage() {
       undefined,
       { shallow: true, scroll: false },
     );
-  }, [activeId, hash, legacyAnchor, queryTab, router, team]);
+  }, [
+    activeId,
+    hash,
+    isLoadingPermissions,
+    legacyAnchor,
+    queryTab,
+    router,
+    team,
+  ]);
 
   const selectPage = (id: SettingsPageId, anchor?: string) => {
     if (anchor) {
@@ -224,7 +248,9 @@ export default function TeamPage() {
               <span data-testid="team-name-display">
                 {team?.name || 'My team'}
               </span>
-              {hasAdminAccess && (
+              {/* PATCH /team/name is team:manage, which Member and ReadOnly
+                  do not hold — gate on the actual permission, not on admin. */}
+              {can('team', 'manage') && (
                 <Button
                   data-testid="team-name-change-button"
                   size="xs"
@@ -243,54 +269,59 @@ export default function TeamPage() {
           )}
         </div>
       </PageHeader>
-      {isLoading && (
+      {(isLoading || isLoadingPermissions) && (
         <Center mt="xl">
           <Loader color="dimmed" />
         </Center>
       )}
-      {!isLoading && team != null && activePage != null && (
-        <div className={styles.layout}>
-          <TeamSettingsNav
-            pages={pages}
-            activeId={activeId}
-            onSelect={selectPage}
-          />
-          <main
-            className={styles.content}
-            aria-labelledby="team-settings-page-title"
-            data-testid={`team-settings-page-${activeId}`}
-          >
-            <header className={styles.pageHeading}>
-              <h2 id="team-settings-page-title" className={styles.pageTitle}>
-                {activePage.label}
-                {activePage.badge && (
-                  <Badge size="sm" text={activePage.badge} state="info" />
+      {!isLoading &&
+        !isLoadingPermissions &&
+        team != null &&
+        activePage != null && (
+          <div className={styles.layout}>
+            <TeamSettingsNav
+              pages={pages}
+              activeId={activeId}
+              onSelect={selectPage}
+            />
+            <main
+              className={styles.content}
+              aria-labelledby="team-settings-page-title"
+              data-testid={`team-settings-page-${activeId}`}
+            >
+              <header className={styles.pageHeading}>
+                <h2 id="team-settings-page-title" className={styles.pageTitle}>
+                  {activePage.label}
+                  {activePage.badge && (
+                    <Badge size="sm" text={activePage.badge} state="info" />
+                  )}
+                </h2>
+                <p className={styles.pageDescription}>
+                  {activePage.description}
+                </p>
+                {activePage.links && (
+                  <Group gap="md" mt={4}>
+                    {activePage.links.map(link => (
+                      <Anchor
+                        key={link.href}
+                        href={link.href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        size="sm"
+                      >
+                        <Group gap={4} wrap="nowrap">
+                          {link.label}
+                          <IconExternalLink size={14} aria-hidden />
+                        </Group>
+                      </Anchor>
+                    ))}
+                  </Group>
                 )}
-              </h2>
-              <p className={styles.pageDescription}>{activePage.description}</p>
-              {activePage.links && (
-                <Group gap="md" mt={4}>
-                  {activePage.links.map(link => (
-                    <Anchor
-                      key={link.href}
-                      href={link.href}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      size="sm"
-                    >
-                      <Group gap={4} wrap="nowrap">
-                        {link.label}
-                        <IconExternalLink size={14} aria-hidden />
-                      </Group>
-                    </Anchor>
-                  ))}
-                </Group>
-              )}
-            </header>
-            {renderSettingsPage(activeId, allowedAuthMethods)}
-          </main>
-        </div>
-      )}
+              </header>
+              {renderSettingsPage(activeId, allowedAuthMethods)}
+            </main>
+          </div>
+        )}
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import {
+  canSeeSettingsPage,
   matchSettingsPage,
   resolveSettingsPage,
   SETTINGS_PAGES,
@@ -31,6 +32,7 @@ describe('resolveSettingsPage', () => {
     ['team-data-sources', 'sources'],
     ['team-data-connections', 'connections'],
     ['team-members', 'members'],
+    ['team-access-roles', 'roles'],
     ['team-api-agents-api-keys', 'api-keys'],
     ['team-api-agents-org-api-keys', 'api-keys'],
     ['team-api-agents-mcp-server', 'mcp'],
@@ -92,5 +94,44 @@ describe('matchSettingsPage', () => {
       pageMatch: true,
       items: [],
     });
+  });
+});
+
+describe('canSeeSettingsPage', () => {
+  const visibleIds = (permissions: Parameters<typeof canSeeSettingsPage>[1]) =>
+    SETTINGS_PAGES.filter(page => canSeeSettingsPage(page, permissions)).map(
+      page => page.id,
+    );
+
+  it('shows an admin every page', () => {
+    expect(visibleIds({ isAdmin: true, can: () => true })).toEqual(
+      SETTINGS_PAGES.map(page => page.id),
+    );
+  });
+
+  it('hides roles from a non-admin even with every permission', () => {
+    expect(visibleIds({ isAdmin: false, can: () => true })).not.toContain(
+      'roles',
+    );
+  });
+
+  it('hides pages whose data needs a permission the caller lacks', () => {
+    const ids = visibleIds({ isAdmin: false, can: () => false });
+    for (const hidden of ['sources', 'connections', 'members', 'webhooks']) {
+      expect(ids).not.toContain(hidden);
+    }
+    // These read only the team document, which every role can read.
+    expect(ids).toEqual(
+      expect.arrayContaining(['query-settings', 'api-keys', 'mcp']),
+    );
+  });
+
+  it('checks the read level of the page resource', () => {
+    const ids = visibleIds({
+      isAdmin: false,
+      can: (resource, level) => resource === 'sources' && level === 'read',
+    });
+    expect(ids).toContain('sources');
+    expect(ids).not.toContain('connections');
   });
 });

@@ -8,6 +8,7 @@ jest.mock('@/controllers/sources', () => ({
 
 import { SourceKind } from '@hyperdx/common-utils/dist/types';
 
+import { MCP_TEST_ADMIN_ROLE } from '@/mcp/__tests__/mcpTestUtils';
 import type { McpContext } from '@/mcp/tools/types';
 import {
   getMcpSource,
@@ -22,6 +23,7 @@ const promqlSource = { _id: 'promql-1', kind: SourceKind.Promql };
 const context = (promqlEnabled: boolean): McpContext => ({
   teamId: 'team-1',
   userId: 'user-1',
+  role: MCP_TEST_ADMIN_ROLE,
   promqlEnabled,
 });
 

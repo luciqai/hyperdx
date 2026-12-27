@@ -4,6 +4,7 @@ import { notifications } from '@mantine/notifications';
 
 import api from '@/api';
 import { RevealSnippet } from '@/components/RevealSnippet/RevealSnippet';
+import { useMyPermissions } from '@/hooks/useMyPermissions';
 import { useConfirm } from '@/useConfirm';
 
 import { SettingsRow } from './SettingsBlock';
@@ -42,7 +43,8 @@ export default function ApiKeysSection({ children }: { children?: ReactNode }) {
   const rotateTeamApiKey = api.useRotateTeamApiKey();
   const rotatePersonalAccessKey = api.useRotatePersonalAccessKey();
   const confirm = useConfirm();
-  const hasAdminAccess = true;
+  // PATCH /team/apiKey is requireAdmin(); rotation is a hard capability.
+  const { isAdmin: hasAdminAccess } = useMyPermissions();
 
   // `confirm` resolves exactly once, so a double click on its Confirm button
   // during the modal's exit transition cannot fire a second rotation.

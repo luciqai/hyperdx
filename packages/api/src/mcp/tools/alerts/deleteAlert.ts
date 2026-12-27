@@ -17,6 +17,7 @@ export function registerDeleteAlert({
   registerTool(
     'clickstack_delete_alert',
     {
+      permission: 'alerts:manage',
       title: 'Delete Alert',
       annotations: IDEMPOTENT_DESTRUCTIVE_TOOL,
       description:

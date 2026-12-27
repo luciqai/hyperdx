@@ -16,6 +16,7 @@ export function registerDeleteSavedSearch({
   registerTool(
     'clickstack_delete_saved_search',
     {
+      permission: 'savedSearches:manage',
       title: 'Delete Saved Search',
       annotations: IDEMPOTENT_DESTRUCTIVE_TOOL,
       description:

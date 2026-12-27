@@ -23,6 +23,7 @@ test.describe('Team Settings Page', { tag: ['@team', '@full-stack'] }, () => {
         'Connections',
         'Query settings',
         'Members',
+        'Roles',
         'Webhooks',
         'API keys',
         'AI agents',
@@ -43,6 +44,9 @@ test.describe('Team Settings Page', { tag: ['@team', '@full-stack'] }, () => {
       await expect(teamPage.title).toHaveText('Connections');
       await teamPage.openMembersPage();
       await expect(teamPage.title).toHaveText('Members');
+      await teamPage.openRolesPage();
+      await expect(teamPage.title).toHaveText('Roles');
+      await expect(teamPage.rbacRoles).toBeVisible();
       await teamPage.openApiKeysPage();
       await expect(teamPage.title).toHaveText('API keys');
       await teamPage.openAiAgentsPage();
